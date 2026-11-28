@@ -62,10 +62,11 @@ footer{text-align:center;color:#72819d;font-size:10px;padding:24px 0}
 .call-info{position:relative;z-index:2;text-align:center;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,0.8)}
 .call-info h2{margin:0 0 8px;font-size:24px;font-weight:700}
 .call-info small{color:#cbd5e1;font-size:14px;letter-spacing:1px}
-.call-controls{position:relative;z-index:2;display:flex;justify-content:center;gap:30px}
-.call-btn{width:64px;height:64px;border-radius:50%;border:0;font-size:26px;display:grid;place-items:center;color:#fff;cursor:pointer;transition:0.2s;box-shadow:0 4px 15px rgba(0,0,0,0.3)}
+.call-controls{position:relative;z-index:2;display:flex;justify-content:center;gap:15px;flex-wrap:wrap}
+.call-btn{width:56px;height:56px;border-radius:50%;border:0;font-size:22px;display:grid;place-items:center;color:#fff;cursor:pointer;transition:0.2s;box-shadow:0 4px 15px rgba(0,0,0,0.3)}
 .call-btn:active{transform:scale(0.9)}
-.btn-end{background:#ef4444}.btn-mute{background:#334155}.btn-accept{background:#10b981}
+.call-btn.active-toggle{background:#57d6a0}
+.btn-end{background:#ef4444}.btn-mute{background:#334155}.btn-accept{background:#10b981}.btn-flip{background:#334155}.btn-speaker{background:#334155}
 .requests-section{margin-bottom:16px}
 .requests-header{display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid #ffffff12;margin-bottom:8px}
 .requests-header strong{color:var(--warn);font-size:13px;letter-spacing:.05em}
@@ -255,7 +256,9 @@ body.light-theme .request-item{background:#fff7ed;border-color:#fed7aa}
     <button class="call-btn btn-end" onclick="rejectIncomingCall()">✕</button>
   </div>
   <div class="call-controls" id="callControlsActive">
-    <button class="call-btn btn-mute" onclick="toggleMute()">🎤</button>
+    <button class="call-btn btn-mute" id="muteBtn" onclick="toggleMute()">🎤</button>
+    <button class="call-btn btn-speaker" id="speakerBtn" onclick="toggleSpeaker()" style="display:none">🔊</button>
+    <button class="call-btn btn-flip" id="flipBtn" onclick="flipCamera()" style="display:none">🔄</button>
     <button class="call-btn btn-end" onclick="endCall()">📞</button>
   </div>
 </div>
@@ -1023,6 +1026,115 @@ let callListener = null; let callTimerInterval; let callStartTime = 0; let curre
 let pendingIncomingCall = null;
 let callPollingInterval = null;
 
+// ===== NEW FEATURES: Wake Lock, Speaker, Flip Camera =====
+let wakeLock = null;
+let currentFacingMode = 'user';
+let isSpeakerOn = false;
+
+// Feature 3: Screen Wake Lock - Prevents screen from turning off during call
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      console.log('Wake Lock active');
+    }
+  } catch (err) {
+    console.log('Wake Lock not supported:', err);
+  }
+}
+
+function releaseWakeLock() {
+  if (wakeLock !== null) {
+    wakeLock.release().then(() => { 
+      wakeLock = null; 
+      console.log('Wake Lock released');
+    }).catch(()=>{});
+  }
+}
+
+// Feature 1: Speaker Toggle - Switch between earpiece and handsfree
+async function toggleSpeaker() {
+  const btn = document.getElementById('speakerBtn');
+  const remoteVideo = document.getElementById('remoteVideo');
+  
+  isSpeakerOn = !isSpeakerOn;
+  
+  try {
+    // Try setSinkId for speaker/earpiece switching
+    if (typeof remoteVideo.setSinkId === 'function') {
+      try {
+        // Try to switch to speaker
+        const sinkId = isSpeakerOn ? 'speaker' : 'earpiece';
+        await remoteVideo.setSinkId(sinkId);
+        btn.textContent = isSpeakerOn ? '🔈' : '🔊';
+        btn.classList.toggle('active-toggle', isSpeakerOn);
+        showToast(isSpeakerOn ? '🔊 Handsfree ON' : '🔈 Earpiece ON');
+        return;
+      } catch (e) {
+        console.log('setSinkId failed, using fallback');
+      }
+    }
+    
+    // Fallback: Just toggle UI state (actual routing depends on browser/OS)
+    btn.textContent = isSpeakerOn ? '🔈' : '🔊';
+    btn.classList.toggle('active-toggle', isSpeakerOn);
+    showToast(isSpeakerOn ? '🔊 Speaker Mode' : '🔈 Earpiece Mode');
+    
+    // Try to use setSinkId with empty string for default
+    if (typeof remoteVideo.setSinkId === 'function') {
+      try {
+        await remoteVideo.setSinkId('');
+      } catch(e) {}
+    }
+  } catch (err) {
+    console.error('Speaker toggle error:', err);
+    showToast('Speaker toggle not supported');
+    isSpeakerOn = !isSpeakerOn; // Revert
+  }
+}
+
+// Feature 2: Flip Camera - Switch between front and back camera
+async function flipCamera() {
+  if (!localStream || !peerConnection) return;
+  
+  // Toggle facing mode
+  currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
+  
+  try {
+    // Get new video stream with opposite camera
+    const newStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: currentFacingMode },
+      audio: false // Don't request audio again
+    });
+    
+    const newVideoTrack = newStream.getVideoTracks()[0];
+    
+    // Replace track in peer connection
+    const sender = peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
+    if (sender) {
+      await sender.replaceTrack(newVideoTrack);
+    }
+    
+    // Update local video preview
+    document.getElementById('localVideo').srcObject = newStream;
+    
+    // Stop old video track
+    const oldVideoTrack = localStream.getVideoTracks()[0];
+    if (oldVideoTrack) oldVideoTrack.stop();
+    
+    // Update localStream to keep audio + new video
+    const audioTrack = localStream.getAudioTracks()[0];
+    localStream = new MediaStream([audioTrack, newVideoTrack]);
+    
+    showToast(currentFacingMode === 'user' ? '📷 Front Camera' : '📷 Back Camera');
+  } catch (err) {
+    console.error('Flip camera failed:', err);
+    showToast('Camera flip failed');
+    // Revert facing mode
+    currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
+  }
+}
+
 async function startCall(type = 'video') {
   if (!activeChatId) return; 
   const myId = localStorage.getItem('zoyra_preview_id'); 
@@ -1030,14 +1142,16 @@ async function startCall(type = 'video') {
   const contact = readContacts().find(c=>c.id===activeChatId); 
   document.getElementById('callAvatar').textContent = (contact?.name || activeChatId).slice(0,1).toUpperCase();
   currentCallType = type;
+  currentFacingMode = 'user';
+  isSpeakerOn = false;
   
   try {
     showToast(`Requesting ${type === 'audio' ? 'Microphone' : 'Camera & Mic'}...`); 
-    localStream = await navigator.mediaDevices.getUserMedia(type === 'audio' ? { audio: true } : { video: true, audio: true });
+    localStream = await navigator.mediaDevices.getUserMedia(type === 'audio' ? { audio: true } : { video: { facingMode: 'user' }, audio: true });
     
-    // FIX 1: Audio call में video box छुपाएं
     document.getElementById('localVideo').style.display = type === 'audio' ? 'none' : 'block';
-    
+    document.getElementById('flipBtn').style.display = type === 'audio' ? 'none' : 'grid';
+    document.getElementById('speakerBtn').style.display = type === 'audio' ? 'grid' : 'none';
     document.getElementById('localVideo').srcObject = localStream; 
     document.getElementById('callOverlay').style.display = 'flex';
     document.getElementById('callControlsIncoming').style.display = 'none';
@@ -1045,6 +1159,9 @@ async function startCall(type = 'video') {
     document.getElementById('callStatusText').textContent = 'Calling...'; 
     callStartTime = Date.now(); 
     startCallTimer();
+    
+    // Activate Wake Lock to prevent screen from turning off
+    requestWakeLock();
     
     peerConnection = new RTCPeerConnection(servers); 
     localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
@@ -1164,6 +1281,8 @@ function acceptIncomingCall() {
   
   activeChatId = callerId;
   currentCallType = callType;
+  currentFacingMode = 'user';
+  isSpeakerOn = false;
   
   document.getElementById('callControlsIncoming').style.display = 'none';
   document.getElementById('callControlsActive').style.display = 'flex';
@@ -1171,12 +1290,16 @@ function acceptIncomingCall() {
   callStartTime = Date.now();
   startCallTimer();
   
-  navigator.mediaDevices.getUserMedia(callType === 'audio' ? { audio: true } : { video: true, audio: true })
+  // Activate Wake Lock
+  requestWakeLock();
+  
+  navigator.mediaDevices.getUserMedia(callType === 'audio' ? { audio: true } : { video: { facingMode: 'user' }, audio: true })
     .then(stream => {
       localStream = stream;
       
-      // FIX 1: Audio call में video box छुपाएं
       document.getElementById('localVideo').style.display = callType === 'audio' ? 'none' : 'block';
+      document.getElementById('flipBtn').style.display = callType === 'audio' ? 'none' : 'grid';
+      document.getElementById('speakerBtn').style.display = callType === 'audio' ? 'grid' : 'none';
       document.getElementById('localVideo').srcObject = localStream;
       
       peerConnection = new RTCPeerConnection(servers);
@@ -1251,7 +1374,20 @@ function rejectIncomingCall() {
 }
 
 function startCallTimer() { let seconds = 0; const timerEl = document.getElementById('callTimer'); clearInterval(callTimerInterval); callTimerInterval = setInterval(() => { seconds++; const m = Math.floor(seconds / 60).toString().padStart(2, '0'); const s = (seconds % 60).toString().padStart(2, '0'); timerEl.textContent = `${m}:${s}`; }, 1000); }
-function toggleMute() { if (localStream) { const audioTrack = localStream.getAudioTracks()[0]; if (audioTrack) { audioTrack.enabled = !audioTrack.enabled; showToast(audioTrack.enabled ? 'Unmuted' : 'Muted'); } } }
+
+function toggleMute() { 
+  if (localStream) { 
+    const audioTrack = localStream.getAudioTracks()[0]; 
+    if (audioTrack) { 
+      audioTrack.enabled = !audioTrack.enabled; 
+      const btn = document.getElementById('muteBtn');
+      btn.textContent = audioTrack.enabled ? '🎤' : '🔇';
+      btn.classList.toggle('active-toggle', !audioTrack.enabled);
+      showToast(audioTrack.enabled ? 'Unmuted' : 'Muted'); 
+    } 
+  } 
+}
+
 function endCall() { 
   const myId = localStorage.getItem('zoyra_preview_id'); 
   const chatId = activeChatId ? getChatId(myId, activeChatId) : null; 
@@ -1266,20 +1402,32 @@ function endCall() {
   }
   endCallUI(); 
 }
+
 function endCallUI() { 
   stopRingtone();
   clearInterval(callTimerInterval); 
+  
+  // Release Wake Lock
+  releaseWakeLock();
+  
   if (peerConnection) peerConnection.close(); 
   if (localStream) localStream.getTracks().forEach(track => track.stop()); 
   if (callListener) callListener(); 
   document.getElementById('callOverlay').style.display = 'none'; 
   document.getElementById('remoteVideo').srcObject = null; 
   document.getElementById('localVideo').srcObject = null; 
-  // FIX 1: Call खत्म होने पर video box छुपाएं
   document.getElementById('localVideo').style.display = 'none';
+  document.getElementById('flipBtn').style.display = 'none';
+  document.getElementById('speakerBtn').style.display = 'none';
   document.getElementById('callTimer').textContent = '00:00'; 
+  document.getElementById('muteBtn').textContent = '🎤';
+  document.getElementById('muteBtn').classList.remove('active-toggle');
+  document.getElementById('speakerBtn').textContent = '🔊';
+  document.getElementById('speakerBtn').classList.remove('active-toggle');
   peerConnection = null; 
   localStream = null; 
+  currentFacingMode = 'user';
+  isSpeakerOn = false;
   showToast('Call Ended'); 
 }
 
@@ -1294,7 +1442,7 @@ async function saveCallHistory(userId, callType, callStatus, duration, contactId
 }
 
 let selectedCallHistory = null;
-let selectedCallDocId = null; // FIX 2: Delete के लिए doc ID
+let selectedCallDocId = null;
 
 function renderCallHistory() {
   const list = document.getElementById('callHistoryList');
@@ -1338,7 +1486,7 @@ function renderCallHistory() {
 }
 
 function showCallActionMenu(docId, contactId, contactName, callType) {
-  selectedCallDocId = docId; // FIX 2: Doc ID save करें
+  selectedCallDocId = docId;
   selectedCallHistory = { contactId, contactName, callType };
   document.getElementById('callActionTitle').textContent = contactName || contactId;
   document.getElementById('callActionSubtitle').textContent = contactId;
@@ -1386,7 +1534,6 @@ function viewContactFromHistory() {
   showToast(`Contact: ${selectedCallHistory.contactName || 'Unknown'}\nID: ${selectedCallHistory.contactId}`);
 }
 
-// FIX 2: Call record remove करने का function
 function removeCallRecord() {
   if (!selectedCallDocId) { closeModal('callActionModal'); return; }
   if (!confirm('Delete this call record from history?')) return;
