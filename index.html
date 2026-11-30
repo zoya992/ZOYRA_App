@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'; worker-src 'self'">
 <meta name="theme-color" content="#17212b" id="themeColorMeta">
 <link rel="manifest" href="./manifest.json">
 <title>ZOYRA — Private conversations</title>
@@ -319,13 +320,20 @@ footer{text-align:center;color:var(--text-muted);font-size:11px;padding:20px 0}
 <div class="modal-overlay" id="legalModal"><div class="modal"><h3>📜 Legal</h3><div class="legal-text" style="max-height:300px"><h4>Privacy Policy</h4><p>ZOYRA uses End-to-End Encryption. We cannot read your messages. We only store encrypted keys and minimal metadata on Firebase to enable connectivity. You can delete your account and all data at any time.</p><h4>Terms & Conditions</h4><p>By using ZOYRA, you agree to use it for lawful purposes only. You are responsible for safeguarding your Recovery Code. We are not liable for lost keys or data. Service is provided "as is" without warranty.</p></div><button class="btn full" onclick="window.open('https://zoya992.github.io/ZOYRA_App/privacy.html','_blank')">Read Privacy Policy</button><button class="btn secondary full" style="margin-top:8px" onclick="window.open('https://zoya992.github.io/ZOYRA_App/terms.html','_blank')">Read Terms & Conditions</button><button class="btn ghost full" style="margin-top:8px" onclick="closeModal('legalModal')">Close</button></div></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.register('./service-worker.js').catch(e=>console.log('SW failed',e))}
 const firebaseConfig={apiKey:"AIzaSyDfJhbsYH8LNgciNcoNKmwhZNWAKNLsXM",authDomain:"zoyra-chat.firebaseapp.com",projectId:"zoyra-chat",storageBucket:"zoyra-chat.firebasestorage.app",messagingSenderId:"499553089317",appId:"1:499553089317:web:47a6c01285809e0ae34ccc"};
 firebase.initializeApp(firebaseConfig);const db=firebase.firestore();
+// SECURITY: every Firestore request is now tied to a signed-in (anonymous) Firebase user; rules check ownership.
+const auth=firebase.auth();
+const authReady=new Promise(resolve=>{const un=auth.onAuthStateChanged(u=>{if(u){un();resolve(u)}})});
+auth.signInAnonymously().catch(e=>{console.error('Auth failed:',e);setTimeout(()=>{try{showToast('⚠️ Login failed. Enable Anonymous sign-in in Firebase.')}catch(_){}},2500)});
+const myUid=()=>auth.currentUser?auth.currentUser.uid:null;
+const ID_RE=/^ZY-(?:[A-HJ-NP-Z2-9]{4}-){2}[A-HJ-NP-Z2-9]{4}$/;
 const WORDLIST=["abandon","ability","able","about","above","absent","absorb","abstract","absurd","abuse","access","accident","account","accuse","achieve","acid","acoustic","acquire","across","act","action","actor","actress","actual","adapt","add","addict","address","adjust","admit","adult","advance","advice","aerobic","affair","afford","afraid","again","age","agent","agree","ahead","aim","air","airport","aisle","alarm","album","alcohol","alert","alien","all","alley","allow","almost","alone","alpha","already","also","alter","always","amateur","amazing","among","amount","amused","analyst","anchor","ancient","anger","angle","angry","animal","ankle","announce","annual","another","answer","antenna","antique","anxiety","any","apart","apology","appear","apple","approve","april","arch","arctic","area","arena","argue","arm","armed","armor","army","around","arrange","arrest","arrive","arrow","art","artefact","artist","artwork","ask","aspect","assault","asset","assist","assume","asthma","athlete","atom","attack","attend","attitude","attract","auction","audit","august","aunt","author","auto","autumn","average","avocado","avoid","awake","aware","awesome","awful","awkward","axis","baby","bachelor","bacon","badge","bag","balance","balcony","ball","bamboo","banana","banner","bar","barely","bargain","barrel","base","basic","basket","battle","beach","bean","beauty","because","become","beef","before","begin","behave","behind","believe","below","belt","bench","benefit","best","betray","better","between","beyond","bicycle","bid","bike","bind","biology","bird","birth","bitter","black","blade","blame","blanket","blast","bleak","bless","blind","blood","blossom","blow","blue","blur","blush","board","boat","body","boil","bomb","bone","bonus","book","boost","border","boring","borrow","boss","bottom","bounce","box","boy","bracket","brain","brand","brass","brave","bread","breeze","brick","bridge","brief","bright","bring","brisk","broccoli","broken","bronze","broom","brother","brown","brush","bubble","buddy","budget","buffalo","build","bulb","bulk","bullet","bundle","bunny","burden","burger","burst","bus","business","busy","butter","buyer","buzz","cabbage","cabin","cable","cactus","cage","cake","call","calm","camera","camp","can","canal","cancel","candy","cannon","canoe","canvas","canyon","capable","capital","captain","car","carbon","card","cargo","carpet","carry","cart","case","cash","casino","castle","casual","cat","catalog","catch","category","cattle","caught","cause","caution","cave","ceiling","celery","cement","census","century","cereal","certain","chair","chalk","champion","change","chaos","chapter","charge","chase","cheap","check","cheese","chef","cherry","chest","chicken","chief","child","chimney","choice","choose","chronic","chuckle","chunk","churn","citizen","city","civil","claim","clap","clarify","claw","clay","clean","clerk","clever","click","client","cliff","climb","clinic","clip","clock","clog","close","cloth","cloud","clown","club","clump","cluster","clutch","coach","coast","coconut","code","coffee","coil","coin","collect","color","column","combine","come","comfort","comic","common","company","concert","conduct","confirm","congress","connect","consider","control","convince","cook","cool","copper","copy","coral","core","corn","correct","cost","cotton","couch","country","couple","course","cousin","cover","coyote","crack","cradle","craft","cram","crane","crash","crater","crawl","crazy","cream","credit","creek","crew","cricket","crime","crisp","critic","crop","cross","crouch","crowd","crucial","cruel","cruise","crumble","crush","cry","crystal","cube","culture","cup","cupboard","curious","current","curtain","curve","cushion","custom","cute","cycle","dad","damage","damp","dance","danger","daring","dash","daughter","dawn","day","deal","debate","debris","decade","december","decide","decline","decorate","decrease","deer","defense","define","defy","degree","delay","deliver","demand","demise","denial","dentist","deny","depart","depend","deposit","depth","deputy","derive","describe","desert","design","desk","despair","destroy","detail","detect","develop","device","devote","diagram","dial","diamond","diary","dice","diesel","diet","differ","digital","dignity","dilemma","dinner","dinosaur","direct","dirt","disagree","discover","disease","dish","dismiss","disorder","display","distance","divert","divide","divorce","dizzy","doctor","document","dog","doll","dolphin","domain","donate","donkey","donor","door","dose","double","dove","draft","dragon","drama","drastic","draw","dream","dress","drift","drill","drink","drip","drive","drop","drum","dry","duck","dumb","dune","during","dust","dutch","duty","dwarf","dynamic","eager","eagle","early","earn","earth","easily","east","easy","echo","ecology","economy","edge","edit","educate","effort","egg","eight","either","elbow","elder","electric","elegant","element","elephant","elevator","elite","else","embark","embody","embrace","emerge","emotion","employ","empower","empty","enable","encourage","end","endless","endorse","enemy","energy","enforce","engage","engine","enhance","enjoy","enlist","enough","enrich","enroll","ensure","enter","entire","entry","envelope","episode","equal","equip","era","erase","erode","erosion","error","erupt","escape","essay","essence","estate","eternal","ethics","evidence","evil","evoke","evolve","exact","example","excess","exchange","excite","exclude","excuse","execute","exercise","exhaust","exhibit","exile","exist","exit","exotic","expand","expect","expire","explain","expose","express","extend","extra","eye","eyebrow","fabric","face","faculty","fade","faint","faith","fall","false","fame","family","famous","fan","fancy","fantasy","farm","fashion","fat","fatal","father","fatigue","fault","favorite","feature","february","federal","fee","feed","feel","female","fence","festival","fetch","fever","few","fiber","fiction","field","figure","file","film","filter","final","find","fine","finger","finish","fire","firm","fiscal","fish","fit","fitness","fix","flag","flame","flash","flat","flavor","flee","flight","flip","float","flock","floor","flower","fluid","flush","fly","foam","focus","fog","foil","fold","follow","food","foot","force","forest","forget","fork","fortune","forum","forward","fossil","foster","found","fox","fragile","frame","frequent","fresh","friend","fringe","frog","front","frost","frown","frozen","fruit","fuel","fun","funny","furnace","fury","future","gadget","gain","galaxy","gallery","game","gap","garage","garbage","garden","garlic","garment","gas","gasp","gate","gather","gauge","gaze","general","genius","genre","gentle","genuine","gesture","ghost","giant","gift","giggle","ginger","giraffe","girl","give","glad","glance","glare","glass","glide","glimpse","globe","gloom","glory","glove","glow","glue","goat","goddess","gold","good","goose","gorilla","gospel","gossip","govern","gown","grab","grace","grain","grant","grape","grass","gravity","great","green","grid","grief","grit","grocery","group","grow","grunt","guard","guess","guide","guilt","guitar","gun","gym","habit","hair","half","hammer","hamster","hand","happy","harbor","hard","harsh","harvest","hat","have","hawk","hazard","head","health","heart","heavy","hedgehog","height","hello","helmet","help","hen","hero","hip","hire","history","hobby","hockey","hold","hole","holiday","hollow","home","honey","hood","hope","horn","horror","horse","hospital","host","hotel","hour","hover","hub","huge","human","humble","humor","hundred","hungry","hunt","hurdle","hurry","hurt","husband","hybrid","ice","icon","idea","identify","idle","ignore","ill","illegal","illness","image","imitate","immense","immune","impact","impose","improve","impulse","inch","include","income","increase","index","indicate","indoor","industry","infant","inflict","inform","initial","inject","inmate","inner","innocent","input","inquiry","insane","insect","inside","inspire","install","intact","interest","into","invest","invite","involve","iron","island","isolate","issue","item","ivory","jacket","jaguar","jar","jazz","jealous","jeans","jelly","jewel","job","join","joke","journey","joy","judge","juice","jump","jungle","junior","junk","just","kangaroo","keen","keep","ketchup","key","kick","kid","kidney","kind","kingdom","kiss","kit","kitchen","kite","kitten","kiwi","knee","knife","knock","know","lab","label","labor","ladder","lady","lake","lamp","language","laptop","large","later","latin","laugh","laundry","lava","law","lawn","lawsuit","layer","lazy","leader","leaf","learn","leave","lecture","left","leg","legal","legend","leisure","lemon","lend","length","lens","leopard","lesson","letter","level","liberty","library","license","life","lift","light","like","limb","limit","link","lion","liquid","list","little","live","lizard","load","loan","lobster","local","lock","logic","lonely","long","loop","lottery","loud","lounge","love","loyal","lucky","luggage","lumber","lunar","lunch","luxury","lyrics","machine","mad","magic","magnet","maid","mail","main","major","make","mammal","man","manage","mandate","mango","mansion","manual","maple","marble","march","margin","marine","market","marriage","mask","mass","master","match","material","math","matrix","matter","maximum","maze","meadow","mean","measure","meat","mechanic","medal","media","melody","melt","member","memory","mention","menu","mercy","merge","merit","merry","mesh","message","metal","method","middle","midnight","milk","million","mimic","mind","minimum","minor","minute","miracle","mirror","misery","miss","mistake","mix","mixed","mixture","mobile","model","modify","mom","moment","monitor","monkey","monster","month","moon","moral","more","morning","mosquito","mother","motion","motor","mountain","mouse","move","movie","much","muffin","mule","multiply","muscle","museum","mushroom","music","must","mutual","myself","mystery","myth","naive","name","napkin","narrow","nasty","nation","nature","near","neck","need","negative","neglect","neither","nephew","nerve","nest","net","network","neutral","never","news","next","nice","night","noble","noise","nominee","noodle","normal","north","nose","notable","nothing","notice","novel","now","nuclear","number","nurse","nut","oak","obey","object","oblige","obscure","observe","obtain","obvious","occur","ocean","october","odor","off","offer","office","often","oil","okay","old","olive","olympic","omit","once","one","onion","online","only","open","opera","opinion","oppose","option","orange","orbit","orchard","order","ordinary","organ","orient","original","orphan","ostrich","other","outdoor","outer","output","outside","oval","oven","over","own","owner","oxygen","oyster","ozone","pact","paddle","page","pair","palace","palm","panda","panel","panic","panther","paper","parade","parent","park","parrot","party","pass","patch","path","patient","patrol","pattern","pause","pave","payment","peace","peanut","pear","peasant","pelican","pen","penalty","pencil","people","pepper","perfect","permit","person","pet","phone","photo","phrase","physical","piano","picnic","picture","piece","pig","pigeon","pill","pilot","pink","pioneer","pipe","pistol","pitch","pizza","place","planet","plastic","plate","play","please","pledge","pluck","plug","plunge","poem","poet","point","polar","pole","police","pond","pony","pool","popular","portion","position","possible","post","potato","pottery","poverty","powder","power","practice","praise","predict","prefer","prepare","present","pretty","prevent","price","pride","primary","print","priority","prison","private","prize","problem","process","produce","profit","program","project","promote","proof","property","prosper","protect","proud","provide","public","pudding","pull","pulp","pulse","pumpkin","punch","pupil","puppy","purchase","purity","purpose","purse","push","put","puzzle","pyramid","quality","quantum","quarter","question","quick","quit","quiz","quote","rabbit","raccoon","race","rack","radar","radio","rage","rail","rain","raise","rally","ramp","ranch","random","range","rapid","rare","rate","rather","raven","raw","razor","ready","real","reason","rebel","rebuild","recall","receive","recipe","record","recycle","reduce","reflect","reform","region","regret","regular","reject","relax","release","relief","rely","remain","remember","remind","remove","render","renew","rent","reopen","repair","repeat","replace","report","require","rescue","resemble","resist","resource","response","result","retire","retreat","return","reunion","reveal","review","reward","rhythm","rib","ribbon","rice","rich","ride","ridge","rifle","right","rigid","ring","riot","ripple","risk","ritual","rival","river","road","roast","robot","robust","rocket","romance","roof","rookie","room","rose","rotate","rough","round","route","royal","rubber","rude","rug","rule","run","runway","rural","sad","saddle","sadness","safe","sail","salad","salmon","salon","salt","salute","same","sample","sand","satisfy","satoshi","sauce","sausage","save","say","scale","scan","scare","scatter","scene","scheme","school","science","scissors","scorpion","scout","scrap","screen","script","scrub","sea","search","season","seat","second","secret","section","security","seed","seek","segment","select","sell","seminar","senior","sense","sentence","series","service","session","settle","setup","seven","shadow","shaft","shallow","share","shed","shell","sheriff","shield","shift","shine","ship","shiver","shock","shoe","shoot","shop","short","shoulder","shove","shrimp","shrug","shuffle","shy","sibling","sick","side","siege","sight","sign","silent","silk","silly","silver","similar","simple","since","sing","siren","sister","situate","six","size","skate","sketch","ski","skill","skin","skirt","skull","slab","slam","sleep","slender","slice","slide","slight","slim","slogan","slot","slow","slush","small","smart","smile","smoke","smooth","snack","snake","snap","sniff","snow","soap","soccer","social","sock","soda","soft","solar","soldier","solid","solution","solve","someone","song","soon","sorry","sort","soul","sound","soup","source","south","space","spare","spatial","spawn","speak","special","speed","spell","spend","sphere","spice","spider","spike","spin","spirit","split","sponsor","spoon","sport","spot","spray","spread","spring","spy","square","squeeze","squirrel","stable","stadium","staff","stage","stairs","stamp","stand","start","state","stay","steak","steel","stem","step","stereo","stick","still","sting","stock","stomach","stone","stool","story","stove","strategy","street","strike","strong","struggle","student","stuff","stumble","style","subject","submit","subway","success","such","sudden","suffer","sugar","suggest","suit","summer","sun","sunny","sunset","super","supply","supreme","sure","surface","surge","surprise","surround","survey","suspect","sustain","swallow","swamp","swap","swarm","swear","sweet","swim","swing","switch","sword","symbol","symptom","syrup","system","table","tackle","tag","tail","talent","talk","tank","tape","target","task","taste","tattoo","taxi","teach","team","tell","ten","tenant","tennis","tent","term","test","text","thank","that","theme","then","theory","there","they","thing","this","thought","three","thrive","throw","thumb","thunder","ticket","tide","tiger","tilt","timber","time","tiny","tip","tired","tissue","title","toast","tobacco","today","toddler","toe","together","toilet","token","tomato","tomorrow","tone","tongue","tonight","tool","tooth","top","topic","topple","torch","tornado","tortoise","toss","total","tourist","toward","tower","town","toy","track","trade","traffic","tragic","train","transfer","trap","trash","travel","tray","treat","tree","trend","trial","tribe","trick","trigger","trim","trip","trophy","trouble","truck","true","truly","trumpet","trust","truth","try","tube","tuna","tunnel","turkey","turn","turtle","twelve","twenty","twice","twin","twist","two","type","typical","ugly","umbrella","unable","unaware","uncle","uncover","under","undo","unfair","unfold","unhappy","uniform","union","unique","unit","universe","unknown","unlock","until","unusual","unveil","update","upgrade","uphold","upon","upper","upset","urban","usage","use","used","useful","useless","usual","utility","vacant","vacuum","vague","valid","valley","valve","van","vanish","vapor","various","vast","vault","vehicle","velvet","vendor","venture","venue","verb","verify","version","very","vessel","veteran","viable","vibrant","vicious","victory","video","view","village","vintage","violin","virtual","virus","visa","visit","visual","vital","vivid","vocal","voice","void","volcano","volume","vote","voyage","wage","wagon","wait","walk","wall","walnut","want","warfare","warm","warrior","wash","wasp","waste","water","wave","way","wealth","weapon","wear","weasel","weather","web","wedding","weekend","weird","welcome","well","west","wet","whale","what","wheat","wheel","when","where","whip","whisper","wide","width","wife","wild","will","win","window","wine","wing","wink","winner","winter","wire","wisdom","wise","wish","witness","wolf","woman","wonder","wood","wool","word","work","world","worry","worth","wrap","wreck","wrestle","wrist","write","wrong","yard","year","yellow","you","young","youth","zebra","zero","zone","zoo"];
 
-const APP_VERSION='2.6.1';
+const APP_VERSION='2.7.0';
 (function checkUpdate(){const v=localStorage.getItem('zoyra_v')||'2.0';if(v!==APP_VERSION){localStorage.setItem('zoyra_v',APP_VERSION);if('caches' in window){caches.keys().then(n=>n.forEach(x=>caches.delete(x)))}location.reload(true)}})();
 
 let themeMode=localStorage.getItem('zoyra-theme')||'dark';const themeMeta=document.getElementById('themeColorMeta');const prefersDark=window.matchMedia('(prefers-color-scheme: dark)');
@@ -339,8 +347,8 @@ let heartbeatInterval=null;
 function startHeartbeat(){
   if(heartbeatInterval)clearInterval(heartbeatInterval);
   const myId=localStorage.getItem('zoyra_preview_id');if(!myId)return;
-  function pulse(){db.collection('users').doc(myId).set({isOnline:true,lastSeen:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).catch(()=>{})}
-  pulse();heartbeatInterval=setInterval(pulse,20000);
+  function pulse(){const u=myUid();if(!u)return;db.collection('users').doc(myId).set({ownerUid:u,isOnline:true,lastSeen:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).catch(()=>{})}
+  authReady.then(pulse);heartbeatInterval=setInterval(pulse,20000);
 }
 function stopHeartbeat(){if(heartbeatInterval){clearInterval(heartbeatInterval);heartbeatInterval=null}const myId=localStorage.getItem('zoyra_preview_id');if(myId)db.collection('users').doc(myId).update({isOnline:false,lastSeen:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{})}
 
@@ -355,8 +363,9 @@ function stopHeartbeat(){if(heartbeatInterval){clearInterval(heartbeatInterval);
   window.addEventListener('beforeunload',()=>stopHeartbeat());
 })();
 
-function checkOnboarding(){const onboarded=localStorage.getItem('zoyra_onboarded');const hasId=localStorage.getItem('zoyra_preview_id');setTimeout(()=>{document.getElementById('splashScreen').style.display='none';if(!onboarded){document.getElementById('onboardingModal').classList.add('show')}else if(!hasId){initId();generateAndSaveKeys()}else{generateAndSaveKeys();renderChats();renderContacts();go('chats',document.querySelector('[data-screen="chats"]'))}},1500)}
-function completeOnboarding(){if(!document.getElementById('legalAccept').checked){showToast('Please accept Privacy & Terms');return}localStorage.setItem('zoyra_onboarded','true');closeModal('onboardingModal');initId();generateAndSaveKeys();setTimeout(()=>{renderChats();renderContacts();go('chats',document.querySelector('[data-screen="chats"]'))},500)}
+function startRealtime(){startHeartbeat();listenForInbox();listenForIncomingCalls()}
+function checkOnboarding(){const onboarded=localStorage.getItem('zoyra_onboarded');const hasId=localStorage.getItem('zoyra_preview_id');Promise.race([authReady,new Promise(r=>setTimeout(r,6000))]).then(()=>setTimeout(()=>{document.getElementById('splashScreen').style.display='none';if(!onboarded){document.getElementById('onboardingModal').classList.add('show')}else if(!hasId){initId();generateAndSaveKeys();startRealtime()}else{generateAndSaveKeys();renderChats();renderContacts();go('chats',document.querySelector('[data-screen="chats"]'))}},800))}
+function completeOnboarding(){if(!document.getElementById('legalAccept').checked){showToast('Please accept Privacy & Terms');return}localStorage.setItem('zoyra_onboarded','true');closeModal('onboardingModal');initId();generateAndSaveKeys();startRealtime();setTimeout(()=>{renderChats();renderContacts();go('chats',document.querySelector('[data-screen="chats"]'))},500)}
 
 function handleProfilePicUpload(event){const file=event.target.files[0];if(!file)return;if(file.size>5*1024*1024){showToast('Image too large (Max 5MB)');return}const reader=new FileReader();reader.onload=function(e){const img=new Image();img.onload=function(){const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');const size=150;canvas.width=size;canvas.height=size;ctx.drawImage(img,0,0,size,size);const compressedDataUrl=canvas.toDataURL('image/jpeg',0.7);try{localStorage.setItem('zoyra_profile_pic',compressedDataUrl);updateProfilePicDisplay(compressedDataUrl);showToast('Profile photo updated! 🔒')}catch(err){showToast('Storage full')}};img.src=e.target.result};reader.readAsDataURL(file)}
 function updateProfilePicDisplay(dataUrl){const avatars=['profileAvatarLarge'];avatars.forEach(id=>{const el=document.getElementById(id);if(el){el.style.backgroundImage=`url(${dataUrl})`;el.style.backgroundSize='cover';el.style.backgroundPosition='center';el.textContent=''}})}
@@ -368,12 +377,72 @@ function base64ToArrayBuffer(base64){const binary_string=window.atob(base64);con
 async function generateAndSaveKeys(){if(localStorage.getItem('zoyra_private_key')&&localStorage.getItem('zoyra_public_key')){await uploadPublicKey();loadProfile();return}try{const keyPair=await window.crypto.subtle.generateKey({name:"RSA-OAEP",modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:"SHA-256"},true,["encrypt","decrypt"]);const publicKeyJwk=await window.crypto.subtle.exportKey("jwk",keyPair.publicKey);const privateKeyJwk=await window.crypto.subtle.exportKey("jwk",keyPair.privateKey);localStorage.setItem('zoyra_public_key',JSON.stringify(publicKeyJwk));localStorage.setItem('zoyra_private_key',JSON.stringify(privateKeyJwk));await uploadPublicKey();loadProfile()}catch(error){console.error("Key generation failed:",error)}}
 function loadProfile(){const savedName=localStorage.getItem('zoyra_display_name');const savedPic=localStorage.getItem('zoyra_profile_pic');if(savedPic)updateProfilePicDisplay(savedPic);if(savedName){document.getElementById('profileNameLarge').textContent=savedName;document.getElementById('profileAvatarLarge').textContent=savedName.charAt(0).toUpperCase()}const myId=localStorage.getItem('zoyra_preview_id');if(myId)document.getElementById('profileIdDisplay').textContent=myId}
 async function deriveKeyFromWords(words){const password=words.join(' ');const enc=new TextEncoder();const keyMaterial=await window.crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveKey"]);return await window.crypto.subtle.deriveKey({name:"PBKDF2",salt:enc.encode("zoyra-secure-salt-v1"),iterations:100000,hash:"SHA-256"},keyMaterial,{name:"AES-GCM",length:256},true,["encrypt","decrypt"])}
-function generateRandomWords(count){const words=[];for(let i=0;i<count;i++){words.push(WORDLIST[Math.floor(Math.random()*256)])}return words}
-async function generateBackup(wordCount){const myId=localStorage.getItem('zoyra_preview_id');const privateKey=localStorage.getItem('zoyra_private_key');if(!myId||!privateKey){showToast('Keys not ready yet.');return}const words=generateRandomWords(wordCount);const key=await deriveKeyFromWords(words);const enc=new TextEncoder();const iv=window.crypto.getRandomValues(new Uint8Array(12));const encrypted=await window.crypto.subtle.encrypt({name:"AES-GCM",iv},key,enc.encode(privateKey));await db.collection('users').doc(myId).set({encryptedBackup:{data:arrayBufferToBase64(encrypted),iv:arrayBufferToBase64(iv)}},{merge:true});localStorage.setItem('zoyra_has_backup','true');localStorage.setItem('zoyra_recovery_words',words.join(' '));document.getElementById('recoveryCodeDisplay').textContent=words.join(' ');closeModal('backupOptionsModal');document.getElementById('recoveryModal').classList.add('show')}
+function generateRandomWords(count){const words=[];const n=WORDLIST.length;const limit=Math.floor(4294967296/n)*n;const buf=new Uint32Array(1);for(let i=0;i<count;i++){let v;do{crypto.getRandomValues(buf);v=buf[0]}while(v>=limit);words.push(WORDLIST[v%n])}return words}
+async function generateBackup(wordCount){const myId=localStorage.getItem('zoyra_preview_id');const privateKey=localStorage.getItem('zoyra_private_key');if(!myId||!privateKey){showToast('Keys not ready yet.');return}const words=generateRandomWords(wordCount);const key=await deriveKeyFromWords(words);const enc=new TextEncoder();const iv=window.crypto.getRandomValues(new Uint8Array(12));const encrypted=await window.crypto.subtle.encrypt({name:"AES-GCM",iv},key,enc.encode(privateKey));await authReady;await db.collection('backups').doc(myId).set({encryptedBackup:{data:arrayBufferToBase64(encrypted),iv:arrayBufferToBase64(iv)}});await db.collection('claimKeys').doc(myId).set({secret:await deriveClaimSecret(words)});localStorage.setItem('zoyra_has_backup','true');localStorage.setItem('zoyra_recovery_words',words.join(' '));document.getElementById('recoveryCodeDisplay').textContent=words.join(' ');closeModal('backupOptionsModal');document.getElementById('recoveryModal').classList.add('show')}
 function copyRecoveryCode(){const code=document.getElementById('recoveryCodeDisplay').textContent;if(navigator.clipboard)navigator.clipboard.writeText(code).then(()=>showToast('Recovery code copied!'));else showToast('Select and copy manually.')}
-async function restoreFromCode(){const userId=document.getElementById('restoreIdInput').value.trim().toUpperCase();const wordsStr=document.getElementById('restoreCodeInput').value.trim().toLowerCase();if(!userId||!wordsStr){showToast('Please enter both ZOYRA ID and recovery words');return}const words=wordsStr.split(/\s+/).filter(w=>w.length>0);if(words.length!==12&&words.length!==24){showToast('Code must be exactly 12 or 24 words');return}if(!confirm('This will replace your current keys and ID. Continue?'))return;try{const key=await deriveKeyFromWords(words);const doc=await db.collection('users').doc(userId).get();if(!doc.exists||!doc.data().encryptedBackup){showToast('No backup found for this ID.');return}const backup=doc.data().encryptedBackup;const iv=base64ToArrayBuffer(backup.iv);const encrypted=base64ToArrayBuffer(backup.data);const decrypted=await window.crypto.subtle.decrypt({name:"AES-GCM",iv},key,encrypted);const privateKey=new TextDecoder().decode(decrypted);const publicKeyJwk=doc.data().publicKey;localStorage.setItem('zoyra_preview_id',userId);localStorage.setItem('zoyra_private_key',privateKey);localStorage.setItem('zoyra_public_key',JSON.stringify(publicKeyJwk));localStorage.setItem('zoyra_has_backup','true');closeModal('restoreModal');showToast('✅ ID and keys restored successfully!');setTimeout(()=>location.reload(),1500)}catch(e){console.error('Restore failed:',e);showToast('❌ Failed to restore.')}}
-window.resetKeys=async function(){let resetCount=parseInt(localStorage.getItem('zoyra_reset_count')||'0');if(resetCount>=2){showToast('⚠️ Free limit reached (2/2). Reset requires Premium.');return}if(!confirm('Reset encryption keys? Old messages may not decrypt. Your backup will also be deleted.'))return;const myId=localStorage.getItem('zoyra_preview_id');if(myId)db.collection('users').doc(myId).update({encryptedBackup:firebase.firestore.FieldValue.delete()}).catch(()=>{});localStorage.removeItem('zoyra_private_key');localStorage.removeItem('zoyra_public_key');localStorage.removeItem('zoyra_preview_id');localStorage.removeItem('zoyra_has_backup');localStorage.removeItem('zoyra_recovery_words');sentMessagesCache={};saveSentCache();resetCount++;localStorage.setItem('zoyra_reset_count',resetCount.toString());await generateAndSaveKeys();showToast('Keys reset successfully ('+resetCount+'/2 free resets used)')};
-async function uploadPublicKey(){const myId=localStorage.getItem('zoyra_preview_id');if(!myId)return;try{const publicKeyJwk=JSON.parse(localStorage.getItem('zoyra_public_key'));await db.collection('users').doc(myId).set({publicKey:publicKeyJwk,isOnline:true,lastSeen:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});if(encStatus)encStatus.innerHTML='<span class="dot"></span> Active & Secure 🔐'}catch(error){console.error("Key upload failed:",error)}}
+async function restoreFromCode(){
+  const userId=document.getElementById('restoreIdInput').value.trim().toUpperCase();
+  const wordsStr=document.getElementById('restoreCodeInput').value.trim().toLowerCase();
+  if(!userId||!wordsStr){showToast('Please enter both ZOYRA ID and recovery words');return}
+  if(!ID_RE.test(userId)){showToast('Invalid ZOYRA ID format');return}
+  const words=wordsStr.split(/\s+/).filter(w=>w.length>0);
+  if(words.length!==12&&words.length!==24){showToast('Code must be exactly 12 or 24 words');return}
+  if(!confirm('This will replace your current keys and ID. Continue?'))return;
+  try{
+    const u=await authReady;
+    const key=await deriveKeyFromWords(words);
+    const userRef=db.collection('users').doc(userId);
+    const doc=await userRef.get();
+    if(!doc.exists){showToast('No backup found for this ID.');return}
+    const pub=doc.data();let privateKey=null;
+    if(pub.ownerUid&&pub.ownerUid!==u.uid){
+      try{await claimOwnership(userId,words)}catch(e){showToast('❌ Wrong recovery words, or this backup is from an old app version. Open the app once on your old device first.');return}
+    }
+    if(pub.ownerUid){
+      const b=await db.collection('backups').doc(userId).get();
+      if(!b.exists)throw new Error('backup missing');
+      privateKey=await decryptBackup(b.data().encryptedBackup,key);
+    }else{
+      // old account without owner: verify words by decrypting BEFORE taking ownership
+      if(!pub.encryptedBackup)throw new Error('backup missing');
+      privateKey=await decryptBackup(pub.encryptedBackup,key);
+      await userRef.update({ownerUid:u.uid});
+    }
+    localStorage.setItem('zoyra_preview_id',userId);
+    localStorage.setItem('zoyra_private_key',privateKey);
+    localStorage.setItem('zoyra_public_key',JSON.stringify(pub.publicKey));
+    localStorage.setItem('zoyra_recovery_words',words.join(' '));
+    localStorage.setItem('zoyra_has_backup','true');
+    closeModal('restoreModal');showToast('✅ ID and keys restored successfully!');setTimeout(()=>location.reload(),1500);
+  }catch(e){console.error('Restore failed:',e);showToast('❌ Failed to restore.')}
+}
+window.resetKeys=async function(){let resetCount=parseInt(localStorage.getItem('zoyra_reset_count')||'0');if(resetCount>=2){showToast('⚠️ Free limit reached (2/2). Reset requires Premium.');return}if(!confirm('Reset encryption keys? Old messages may not decrypt. Your backup will also be deleted.'))return;const myId=localStorage.getItem('zoyra_preview_id');if(myId){db.collection('backups').doc(myId).delete().catch(()=>{});db.collection('claimKeys').doc(myId).delete().catch(()=>{})}localStorage.removeItem('zoyra_private_key');localStorage.removeItem('zoyra_public_key');localStorage.removeItem('zoyra_preview_id');localStorage.removeItem('zoyra_has_backup');localStorage.removeItem('zoyra_recovery_words');sentMessagesCache={};saveSentCache();resetCount++;localStorage.setItem('zoyra_reset_count',resetCount.toString());initId();await generateAndSaveKeys();startRealtime();showToast('Keys reset successfully ('+resetCount+'/2 free resets used)')};
+async function deriveClaimSecret(words){const enc=new TextEncoder();const km=await crypto.subtle.importKey("raw",enc.encode(words.join(' ')),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode("zoyra-claim-salt-v1"),iterations:100000,hash:"SHA-256"},km,256);return Array.from(new Uint8Array(bits)).map(b=>b.toString(16).padStart(2,'0')).join('')}
+// Proof-of-recovery-words: server rules compare this secret with the one stored (unreadable) in claimKeys/{id}.
+async function claimOwnership(id,words){const u=await authReady;const secret=await deriveClaimSecret(words);const cref=db.collection('claims').doc(u.uid);await cref.set({id:id,secret:secret});try{await db.collection('users').doc(id).update({ownerUid:u.uid})}finally{cref.delete().catch(()=>{})}}
+async function decryptBackup(backup,key){const dec=await crypto.subtle.decrypt({name:"AES-GCM",iv:base64ToArrayBuffer(backup.iv)},key,base64ToArrayBuffer(backup.data));return new TextDecoder().decode(dec)}
+async function uploadPublicKey(){
+  const myId=localStorage.getItem('zoyra_preview_id');if(!myId)return;
+  try{
+    const u=await authReady;
+    const publicKeyJwk=JSON.parse(localStorage.getItem('zoyra_public_key'));
+    const ref=db.collection('users').doc(myId);
+    const snap=await ref.get();
+    const localWords=(localStorage.getItem('zoyra_recovery_words')||'').split(' ').filter(Boolean);
+    if(snap.exists){
+      const d=snap.data();
+      if(!d.ownerUid){await ref.update({ownerUid:u.uid})}                       // upgrade old account: first owner wins
+      else if(d.ownerUid!==u.uid){
+        if(localWords.length){await claimOwnership(myId,localWords)}            // login was reset: re-claim with saved words
+        else{showToast('⚠️ This ID belongs to another login. Use Restore with your recovery words.');return}
+      }
+      if(d.encryptedBackup){await db.collection('backups').doc(myId).set({encryptedBackup:d.encryptedBackup})} // move old public backup to private place
+    }
+    await ref.set({ownerUid:u.uid,publicKey:publicKeyJwk,isOnline:true,lastSeen:firebase.firestore.FieldValue.serverTimestamp(),encryptedBackup:firebase.firestore.FieldValue.delete()},{merge:true});
+    if(localWords.length){db.collection('claimKeys').doc(myId).set({secret:await deriveClaimSecret(localWords)}).catch(()=>{})}
+    if(encStatus)encStatus.innerHTML='<span class="dot"></span> Active & Secure 🔐';
+  }catch(error){console.error("Key upload failed:",error)}
+}
 async function getPrivateKey(){const jwk=JSON.parse(localStorage.getItem('zoyra_private_key'));return await window.crypto.subtle.importKey("jwk",jwk,{name:"RSA-OAEP",hash:"SHA-256"},true,["decrypt"])}
 
 // ✅ FIX 2 & 4: Public Key Caching with deep clone + increased retries
@@ -383,6 +452,7 @@ function savePublicKeyCache(){localStorage.setItem('zoyra_key_cache',JSON.string
 loadPublicKeyCache();
 
 async function getPublicKeyFromDB(targetId,maxRetries=4){
+  await authReady;
   // 1. Check local cache first (Instant)
   if(publicKeyCache[targetId]){
     try{const jwk=JSON.parse(JSON.stringify(publicKeyCache[targetId]));return await window.crypto.subtle.importKey("jwk",jwk,{name:"RSA-OAEP",hash:"SHA-256"},true,["encrypt"])}catch(e){delete publicKeyCache[targetId];savePublicKeyCache()}
@@ -404,6 +474,33 @@ async function getPublicKeyFromDB(targetId,maxRetries=4){
 
 async function encryptMessage(text,publicKey){const encoded=new TextEncoder().encode(text);const encrypted=await window.crypto.subtle.encrypt({name:"RSA-OAEP"},publicKey,encoded);return arrayBufferToBase64(encrypted)}
 async function decryptMessage(base64Cipher,privateKey){const cipherBuffer=base64ToArrayBuffer(base64Cipher);const decrypted=await window.crypto.subtle.decrypt({name:"RSA-OAEP"},privateKey,cipherBuffer);return new TextDecoder().decode(decrypted)}
+// FIX: RSA-OAEP alone can encrypt only ~190 bytes -> long messages failed. Use AES-GCM + RSA-wrapped key (for receiver AND sender).
+async function getMyPublicKey(){const jwk=JSON.parse(localStorage.getItem('zoyra_public_key'));return await window.crypto.subtle.importKey("jwk",jwk,{name:"RSA-OAEP",hash:"SHA-256"},true,["encrypt"])}
+async function encryptHybrid(text,recipientKey,myKey){
+  const aes=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},aes,new TextEncoder().encode(text));
+  const raw=await crypto.subtle.exportKey("raw",aes);
+  const k=await crypto.subtle.encrypt({name:"RSA-OAEP"},recipientKey,raw);
+  const ks=await crypto.subtle.encrypt({name:"RSA-OAEP"},myKey,raw);
+  return{v:2,text:arrayBufferToBase64(ct),iv:arrayBufferToBase64(iv.buffer),k:arrayBufferToBase64(k),ks:arrayBufferToBase64(ks)};
+}
+async function decryptForDisplay(m,isMine,privateKey){
+  if(m.v===2&&m.k){
+    try{
+      const wrapped=isMine?m.ks:m.k;if(!wrapped)throw new Error('no key');
+      const raw=await crypto.subtle.decrypt({name:"RSA-OAEP"},privateKey,base64ToArrayBuffer(wrapped));
+      const aes=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
+      const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:new Uint8Array(base64ToArrayBuffer(m.iv))},aes,base64ToArrayBuffer(m.text));
+      return new TextDecoder().decode(pt);
+    }catch(e){return'[Decryption Failed]'}
+  }
+  if(m.isEncrypted&&m.text){
+    if(isMine)return'[Your earlier message - not available on this device]';
+    try{return await decryptMessage(m.text,privateKey)}catch(e){return'[Decryption Failed]'}
+  }
+  return'[Blocked]';
+}
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';function makeId(){const a=new Uint32Array(12);if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(a);else for(let i=0;i<a.length;i++)a[i]=Math.random()*4294967296;let s='';for(let i=0;i<12;i++){s+=alphabet[a[i]%alphabet.length];if(i%4===3&&i!==11)s+='-'}return'ZY-'+s}
 function initId(){let id=localStorage.getItem('zoyra_preview_id');if(!id){id=makeId();localStorage.setItem('zoyra_preview_id',id)}document.getElementById('profileIdDisplay').textContent=id}
 function openEditProfileModal(){document.getElementById('editProfileName').value=localStorage.getItem('zoyra_display_name')||'';document.getElementById('editProfileModal').classList.add('show')}
@@ -506,7 +603,7 @@ function showBlockedContacts(){
   const blocked=JSON.parse(localStorage.getItem('zoyra_blocked')||'[]');
   const list=document.getElementById('blockedContactsList');list.innerHTML='';
   if(blocked.length===0){list.innerHTML='<div style="text-align:center;color:var(--text-muted);padding:20px;">No blocked contacts.</div>';}
-  else{blocked.forEach((id,index)=>{const item=document.createElement('div');item.className='blocked-item';item.innerHTML=`<div class="blocked-item-info"><div style="font-weight:600;font-size:14px;">Blocked User</div><div class="blocked-item-id">${id}</div></div><button class="unblock-btn" onclick="unblockContact(${index})">Unblock</button>`;list.appendChild(item);})}
+  else{blocked.forEach((id,index)=>{const item=document.createElement('div');item.className='blocked-item';const info=document.createElement('div');info.className='blocked-item-info';const t=document.createElement('div');t.style.cssText='font-weight:600;font-size:14px;';t.textContent='Blocked User';const idEl=document.createElement('div');idEl.className='blocked-item-id';idEl.textContent=String(id);info.append(t,idEl);const btn=document.createElement('button');btn.className='unblock-btn';btn.textContent='Unblock';btn.addEventListener('click',()=>unblockContact(index));item.append(info,btn);list.appendChild(item);})}
   document.getElementById('blockedContactsModal').classList.add('show');
 }
 function unblockContact(index){
@@ -519,6 +616,7 @@ let activeChatId=null;let unsubscribeMessages=null;let unsubscribeTyping=null;le
 
 // ✅ Smart inbox listener with delivered status
 function listenForInbox(){
+  if(!auth.currentUser){authReady.then(listenForInbox);return}
   if(unsubscribeInbox)unsubscribeInbox();
   const myId=localStorage.getItem('zoyra_preview_id');if(!myId)return;
   const inboxRef=db.collection('users').doc(myId).collection('inbox').orderBy('timestamp','desc');
@@ -528,10 +626,12 @@ function listenForInbox(){
     const requestsCount=document.getElementById('requestsCount');
     const navBadge=document.getElementById('navBadge');
     const contacts=readContacts();
+    const blockedIds=JSON.parse(localStorage.getItem('zoyra_blocked')||'[]');
     let requestCount=0;
     requestsList.innerHTML='';
     snapshot.forEach(doc=>{
       const data=doc.data();const reqId=doc.id;const senderId=data.senderId;
+      if(!ID_RE.test(String(senderId||''))||blockedIds.includes(senderId)){db.collection('users').doc(myId).collection('inbox').doc(reqId).delete().catch(()=>{});return}
       const isSavedContact=contacts.some(c=>c.id===senderId);
       if(isSavedContact){
         if(data.chatId){db.collection('chats').doc(data.chatId).collection('messages').doc(reqId).update({status:'delivered'}).catch(()=>{})}
@@ -679,20 +779,30 @@ document.getElementById('messageInput').addEventListener('input',()=>{
 });
 
 // ✅ Smart message rendering with read receipts + no flicker
+let renderSeq=0;
 async function renderMessages(){
   if(!activeChatId)return;
-  if(unsubscribeMessages){unsubscribeMessages()}
+  if(unsubscribeMessages){unsubscribeMessages();unsubscribeMessages=null}
   const box=document.getElementById('messageList');
   const myId=localStorage.getItem('zoyra_preview_id');
-  const chatId=getChatId(myId,activeChatId);
+  const openedFor=activeChatId;
+  const chatId=getChatId(myId,openedFor);
+  let myPrivateKey;
+  try{myPrivateKey=await getPrivateKey()}catch(e){console.error(e);showToast('Encryption keys missing. Use Restore.');return}
+  await authReady;
+  if(activeChatId!==openedFor)return; // chat was closed/changed while loading key
   const q=db.collection('chats').doc(chatId).collection('messages').orderBy('timestamp','asc');
-  const myPrivateKey=await getPrivateKey();
-  
   unsubscribeMessages=q.onSnapshot(async(snapshot)=>{
-    if(snapshot.size===lastMsgCount && lastMsgCount!==0 && box.children.length>1){
+    const seq=++renderSeq;
+    if(snapshot.size===lastMsgCount && lastMsgCount!==0 && box.querySelector('[data-msgid]')){
       snapshot.forEach(doc=>{
         const m=doc.data();const msgId=doc.id;
         const msgEl=box.querySelector(`[data-msgid="${msgId}"]`);
+        if(msgEl){
+          // FIX: "sending..." stayed forever because server timestamp arrives in a later snapshot
+          const stampEl=msgEl.querySelector('.msg-time');
+          if(stampEl&&m.timestamp&&m.timestamp.toDate&&stampEl.textContent==='sending...'){stampEl.textContent=new Date(m.timestamp.toDate()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
+        }
         if(msgEl && m.senderId===myId){
           const ticksEl=msgEl.querySelector('.msg-ticks');
           if(ticksEl){
@@ -706,24 +816,21 @@ async function renderMessages(){
       });
       return;
     }
-    
-    box.innerHTML='';
-    if(snapshot.empty){const empty=document.createElement('div');empty.className='empty';empty.textContent='No messages yet. Say hi! 👋';box.appendChild(empty);lastMsgCount=0;return;}
-    if(!snapshot.empty&&snapshot.size>lastMsgCount&&lastMsgCount!==0){const lastDoc=snapshot.docs[snapshot.docs.length-1];if(lastDoc.data().senderId!==myId)playNotificationSound();}
-    lastMsgCount=snapshot.size;
+    if(snapshot.empty){box.innerHTML='';const empty=document.createElement('div');empty.className='empty';empty.textContent='No messages yet. Say hi! 👋';box.appendChild(empty);lastMsgCount=0;return;}
+    const prevCount=lastMsgCount;
+    const frag=document.createDocumentFragment();
     for(const doc of snapshot.docs){
       const m=doc.data();const msgId=doc.id;const isMine=m.senderId===myId;
       const msg=document.createElement('div');msg.className='msg '+(isMine?'mine':'theirs');msg.setAttribute('data-msgid',msgId);
       const body=document.createElement('div');
       if(isMine&&sentMessagesCache[msgId]){body.textContent=sentMessagesCache[msgId]}
-      else if(m.isEncrypted&&m.text){try{const decryptedText=await decryptMessage(m.text,myPrivateKey);body.textContent=decryptedText}catch(err){body.textContent='[Decryption Failed]'}}
-      else{body.textContent='[Blocked]'}
+      else{body.textContent=await decryptForDisplay(m,isMine,myPrivateKey)}
+      if(seq!==renderSeq||activeChatId!==openedFor)return; // newer snapshot took over (prevents duplicated messages)
       msg.appendChild(body);
       const meta=document.createElement('div');meta.className='msg-meta';
       const stamp=document.createElement('span');stamp.className='msg-time';
       if(m.timestamp&&m.timestamp.toDate)stamp.textContent=new Date(m.timestamp.toDate()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
       else stamp.textContent='sending...';
-      
       if(isMine){
         const ticks=document.createElement('span');const status=m.status||'sent';ticks.className='msg-ticks '+status;
         if(status==='read'){ticks.innerHTML='<span style="color:#4caf50">✓✓</span>'}
@@ -735,30 +842,38 @@ async function renderMessages(){
         if(m.status!=='read'){db.collection('chats').doc(chatId).collection('messages').doc(msgId).update({status:'read'}).catch(()=>{})}
       }
       if(isMine){const delBtn=document.createElement('button');delBtn.className='msg-del';delBtn.innerHTML='🗑️';delBtn.addEventListener('click',()=>deleteMessage(chatId,msgId));meta.appendChild(delBtn)}
-      msg.appendChild(meta);box.appendChild(msg);
+      msg.appendChild(meta);frag.appendChild(msg);
     }
+    box.innerHTML='';box.appendChild(frag);
+    if(snapshot.size>prevCount&&prevCount!==0){const lastDoc=snapshot.docs[snapshot.docs.length-1];if(lastDoc.data().senderId!==myId)playNotificationSound();}
+    lastMsgCount=snapshot.size;
     box.scrollTop=box.scrollHeight;
   },(err)=>{console.error(err)});
 }
 window.deleteMessage=function(chatId,msgId){if(!confirm('Delete this message?'))return;db.collection('chats').doc(chatId).collection('messages').doc(msgId).delete().then(()=>{delete sentMessagesCache[msgId];saveSentCache();showToast('Message deleted.')}).catch((e)=>showToast('Failed to delete.'))};
 
+let isSending=false;
 async function sendMessage(){
-  if(!activeChatId)return;
+  if(!activeChatId||isSending)return;
   const input=document.getElementById('messageInput');const text=input.value.trim();
   if(!text){showToast('Write a message first.');return}
-  const myId=localStorage.getItem('zoyra_preview_id');const chatId=getChatId(myId,activeChatId);
-  db.collection('chats').doc(chatId).collection('typing').doc(myId).set({isTyping:false});
+  const myId=localStorage.getItem('zoyra_preview_id');const peerId=activeChatId;const chatId=getChatId(myId,peerId);
+  isSending=true;
+  db.collection('chats').doc(chatId).collection('typing').doc(myId).set({isTyping:false}).catch(()=>{});
   showToast('Encrypting... 🔒');
   try{
-    const friendPublicKey=await getPublicKeyFromDB(activeChatId,4); // ✅ Uses 4 retries now
+    const friendPublicKey=await getPublicKeyFromDB(peerId,4);
     if(!friendPublicKey){showToast('❌ Friend\'s key not found! Ask them to open the app.');return}
-    const encryptedText=await encryptMessage(text,friendPublicKey);
-    const docRef=await db.collection('chats').doc(chatId).collection('messages').add({text:encryptedText,isEncrypted:true,senderId:myId,status:'sent',timestamp:firebase.firestore.FieldValue.serverTimestamp()});
+    const myPublicKey=await getMyPublicKey();
+    const payload=await encryptHybrid(text,friendPublicKey,myPublicKey);
+    const docRef=await db.collection('chats').doc(chatId).collection('messages').add({...payload,isEncrypted:true,senderId:myId,status:'sent',timestamp:firebase.firestore.FieldValue.serverTimestamp()});
     sentMessagesCache[docRef.id]=text;saveSentCache();
-    const myName=localStorage.getItem('zoyra_display_name')||'Anonymous';
-    await db.collection('users').doc(activeChatId).collection('inbox').doc(docRef.id).set({chatId:chatId,senderId:myId,senderName:myName,text:encryptedText,isEncrypted:true,status:'sent',timestamp:firebase.firestore.FieldValue.serverTimestamp()});
-    showToast('Sent! 🔐');input.value='';
+    input.value='';
+    const myName=(localStorage.getItem('zoyra_display_name')||'Anonymous').slice(0,50);
+    await db.collection('users').doc(peerId).collection('inbox').doc(docRef.id).set({chatId:chatId,senderId:myId,senderName:myName,...payload,isEncrypted:true,status:'sent',timestamp:firebase.firestore.FieldValue.serverTimestamp()});
+    showToast('Sent! 🔐');
   }catch(e){console.error(e);showToast('Failed to send. Check network.')}
+  finally{isSending=false}
 }
 document.getElementById('messageInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendMessage()});
 
@@ -767,7 +882,7 @@ let localStream,remoteStream,peerConnection;
 const servers={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun2.l.google.com:19302'},{urls:'stun:stun3.l.google.com:19302'},{urls:'stun:stun4.l.google.com:19302'}]};
 let callListener=null;let callTimerInterval;let callStartTime=0;let currentCallType='video';
 let pendingIncomingCall=null;let callPollingInterval=null;
-let currentFacingMode='user';let isSpeakerOn=false;
+let currentFacingMode='user';let isSpeakerOn=false;let callPeerId=null;let callTimeoutId=null;let unsubscribeIce=null;let callDirection='outgoing';let unsubscribeCalls=null;
 
 async function setAudioOutput(deviceId){
   try{const remoteVideo=document.getElementById('remoteVideo');if(remoteVideo && typeof remoteVideo.setSinkId==='function'){await remoteVideo.setSinkId(deviceId);return true}}catch(e){console.log('setSinkId not supported:',e)}return false;
@@ -803,7 +918,7 @@ async function startCall(type='video'){
   const myId=localStorage.getItem('zoyra_preview_id');const chatId=getChatId(myId,activeChatId);
   const contact=readContacts().find(c=>c.id===activeChatId);
   document.getElementById('callAvatar').textContent=(contact?.name||activeChatId).slice(0,1).toUpperCase();
-  currentCallType=type;currentFacingMode='user';isSpeakerOn=false;
+  currentCallType=type;currentFacingMode='user';isSpeakerOn=false;callPeerId=activeChatId;callDirection='outgoing';callStartTime=0;
   
   try{
     showToast(`Requesting ${type==='audio'?'Microphone':'Camera'}...`);
@@ -832,8 +947,15 @@ async function startCall(type='video'){
     };
     peerConnection.oniceconnectionstatechange=()=>{if(peerConnection.iceConnectionState==='failed'){showToast('Connection failed');endCall()}};
     
-    const offer=await peerConnection.createOffer();await peerConnection.setLocalDescription(offer);
-    await db.collection('calls').doc(chatId).set({offer:{type:offer.type,sdp:offer.sdp},caller:myId,callee:activeChatId,callType:type,status:'ringing',handled:false,timestamp:firebase.firestore.FieldValue.serverTimestamp()});
+    try{const oldIce=await db.collection('calls').doc(chatId).collection('ice').get();oldIce.forEach(d=>d.ref.delete())}catch(e){}
+    await authReady;
+    const calleeSnap=await db.collection('users').doc(callPeerId).get();
+    const calleeUid=calleeSnap.exists?calleeSnap.data().ownerUid:null;
+    if(!calleeUid){showToast('User not reachable (not registered or needs app update).');endCallUI();return}
+    const offer=await peerConnection.createOffer();
+    // call doc first (ICE rules need it), then start gathering candidates
+    await db.collection('calls').doc(chatId).set({offer:{type:offer.type,sdp:offer.sdp},caller:myId,callee:callPeerId,callerUid:myUid(),calleeUid:calleeUid,callType:type,status:'ringing',handled:false,timestamp:firebase.firestore.FieldValue.serverTimestamp()});
+    await peerConnection.setLocalDescription(offer);
     
     document.getElementById('callStatusText').textContent='Ringing...';
     document.getElementById('callSubStatus').textContent='Waiting for answer';
@@ -845,19 +967,30 @@ async function startCall(type='video'){
       if(data.status==='ended'){showToast('Call ended');endCallUI()}
       if(data.status==='rejected'){showToast('Call rejected');endCallUI()}
     });
-    db.collection('calls').doc(chatId).collection('ice').onSnapshot(snapshot=>{snapshot.docChanges().forEach(change=>{if(change.type==='added'){const data=change.doc.data();if(data.sender!==myId){peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate)).catch(e=>console.error(e))}}})});
-    setTimeout(()=>{if(peerConnection && document.getElementById('callStatusText').textContent!=='Connected'){showToast('No answer');db.collection('calls').doc(chatId).update({status:'ended'}).catch(()=>{});endCall()}},45000);
+    unsubscribeIce=db.collection('calls').doc(chatId).collection('ice').onSnapshot(snapshot=>{snapshot.docChanges().forEach(change=>{if(change.type==='added'){const data=change.doc.data();if(data.sender!==myId){peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate)).catch(e=>console.error(e))}}})});
+    callTimeoutId=setTimeout(()=>{if(peerConnection && document.getElementById('callStatusText').textContent!=='Connected'){showToast('No answer');db.collection('calls').doc(chatId).update({status:'ended'}).catch(()=>{});endCall()}},45000);
   }catch(err){console.error(err);showToast('Camera/Mic access denied.');endCallUI()}
 }
 
 function listenForIncomingCalls(){
   const myId=localStorage.getItem('zoyra_preview_id');if(!myId)return;
-  db.collection('calls').where('callee','==',myId).where('status','==','ringing').onSnapshot(snapshot=>{
-    snapshot.docChanges().forEach(change=>{if(change.type==='added'){const callData=change.doc.data();if(!callData.handled){handleIncomingCall(change.doc.id,callData);change.doc.ref.update({handled:true}).catch(()=>{})}}});
-  });
-  callPollingInterval=setInterval(async()=>{
-    try{const snapshot=await db.collection('calls').where('callee','==',myId).where('status','==','ringing').get();snapshot.forEach(doc=>{const data=doc.data();if(!data.handled&&!pendingIncomingCall){handleIncomingCall(doc.id,data);doc.ref.update({handled:true}).catch(()=>{})}})}catch(e){console.error('Polling error:',e)}
-  },3000);
+  if(!auth.currentUser){authReady.then(listenForIncomingCalls);return}
+  const uid=auth.currentUser.uid;
+  if(unsubscribeCalls){unsubscribeCalls();unsubscribeCalls=null}
+  if(callPollingInterval){clearInterval(callPollingInterval);callPollingInterval=null}
+  const consider=(docSnap)=>{
+    const data=docSnap.data();
+    if(data.handled||pendingIncomingCall||peerConnection)return;
+    if(!ID_RE.test(String(data.caller||'')))return;
+    const blocked=JSON.parse(localStorage.getItem('zoyra_blocked')||'[]');
+    if(blocked.includes(data.caller)){docSnap.ref.update({status:'rejected',handled:true}).catch(()=>{});return}
+    const ts=data.timestamp&&data.timestamp.toMillis?data.timestamp.toMillis():Date.now();
+    if(Date.now()-ts>90000){docSnap.ref.update({status:'ended',handled:true}).catch(()=>{});return}
+    handleIncomingCall(docSnap.id,data);docSnap.ref.update({handled:true}).catch(()=>{});
+  };
+  const q=()=>db.collection('calls').where('calleeUid','==',uid).where('status','==','ringing');
+  unsubscribeCalls=q().onSnapshot(snapshot=>{snapshot.docChanges().forEach(change=>{if(change.type==='added')consider(change.doc)})},e=>console.error('Call listener error:',e));
+  callPollingInterval=setInterval(async()=>{try{const snapshot=await q().get();snapshot.forEach(consider)}catch(e){console.error('Polling error:',e)}},3000);
 }
 
 function handleIncomingCall(chatId,callData){
@@ -879,7 +1012,7 @@ async function acceptIncomingCall(){
   if(!pendingIncomingCall)return;stopRingtone();
   const{chatId,callData,callerId,callType}=pendingIncomingCall;
   const myId=localStorage.getItem('zoyra_preview_id');
-  activeChatId=callerId;currentCallType=callType;currentFacingMode='user';isSpeakerOn=false;
+  callPeerId=callerId;callDirection='incoming';callStartTime=0;currentCallType=callType;currentFacingMode='user';isSpeakerOn=false;
   document.getElementById('callControlsIncoming').style.display='none';
   document.getElementById('callControlsActive').style.display='flex';
   document.getElementById('callStatusText').textContent='Connecting...';document.getElementById('callSubStatus').textContent='';
@@ -904,7 +1037,7 @@ async function acceptIncomingCall(){
     const answer=await peerConnection.createAnswer();await peerConnection.setLocalDescription(answer);
     await db.collection('calls').doc(chatId).update({answer:{type:answer.type,sdp:answer.sdp},status:'answered'});
     callListener=db.collection('calls').doc(chatId).onSnapshot(doc=>{if(doc.exists && doc.data().status==='ended'){endCallUI()}});
-    db.collection('calls').doc(chatId).collection('ice').onSnapshot(snapshot=>{snapshot.docChanges().forEach(change=>{if(change.type==='added'){const data=change.doc.data();if(data.sender!==myId){peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate)).catch(e=>console.error(e))}}})});
+    unsubscribeIce=db.collection('calls').doc(chatId).collection('ice').onSnapshot(snapshot=>{snapshot.docChanges().forEach(change=>{if(change.type==='added'){const data=change.doc.data();if(data.sender!==myId){peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate)).catch(e=>console.error(e))}}})});
     pendingIncomingCall=null;
   }catch(err){console.error(err);showToast('Camera/Mic access denied');endCallUI()}
 }
@@ -920,15 +1053,23 @@ async function rejectIncomingCall(){
 function startCallTimer(){let seconds=0;const timerEl=document.getElementById('callTimer');clearInterval(callTimerInterval);callTimerInterval=setInterval(()=>{seconds++;const m=Math.floor(seconds/60).toString().padStart(2,'0');const s=(seconds%60).toString().padStart(2,'0');timerEl.textContent=`${m}:${s}`},1000)}
 
 async function endCall(){
-  const myId=localStorage.getItem('zoyra_preview_id');const chatId=activeChatId?getChatId(myId,activeChatId):null;
-  if(chatId){await db.collection('calls').doc(chatId).update({status:'ended'}).catch(e=>{});db.collection('calls').doc(chatId).collection('ice').get().then(snap=>{snap.forEach(doc=>doc.ref.delete())})}
-  const duration=Math.floor((Date.now()-callStartTime)/1000);
-  if(activeChatId && duration>0){saveCallHistory(myId,currentCallType,'outgoing',duration,activeChatId);saveCallHistory(activeChatId,currentCallType,'incoming',duration,myId)}
+  const myId=localStorage.getItem('zoyra_preview_id');
+  const peer=callPeerId||activeChatId;const chatId=peer?getChatId(myId,peer):null;
+  // FIX: capture everything BEFORE endCallUI() resets state (old code computed a huge duration when the call never connected)
+  const duration=callStartTime>0?Math.floor((Date.now()-callStartTime)/1000):0;
+  const type=currentCallType;const mine=callDirection;const theirs=mine==='outgoing'?'incoming':'outgoing';
   endCallUI();
+  if(chatId){
+    await db.collection('calls').doc(chatId).update({status:'ended'}).catch(()=>{});
+    db.collection('calls').doc(chatId).collection('ice').get().then(snap=>snap.forEach(doc=>doc.ref.delete())).catch(()=>{});
+  }
+  if(peer&&duration>0){saveCallHistory(myId,type,mine,duration,peer);saveCallHistory(peer,type,theirs,duration,myId)}
 }
 
 function endCallUI(){
   stopRingtone();stopRingback();clearInterval(callTimerInterval);
+  if(callTimeoutId){clearTimeout(callTimeoutId);callTimeoutId=null}
+  if(unsubscribeIce){unsubscribeIce();unsubscribeIce=null}
   if(peerConnection){peerConnection.close();peerConnection=null}
   if(localStream){localStream.getTracks().forEach(track=>track.stop());localStream=null}
   if(callListener){callListener();callListener=null}
@@ -939,7 +1080,7 @@ function endCallUI(){
   document.getElementById('callStatusText').textContent='';document.getElementById('callSubStatus').textContent='';
   document.getElementById('muteBtn').innerHTML='🎤<span class="call-btn-label">Mute</span>';document.getElementById('muteBtn').classList.remove('active-toggle');
   document.getElementById('speakerBtn').innerHTML='🔊<span class="call-btn-label">Speaker</span>';document.getElementById('speakerBtn').classList.remove('active-toggle');
-  currentFacingMode='user';isSpeakerOn=false;activeChatId=null;
+  currentFacingMode='user';isSpeakerOn=false;callPeerId=null;pendingIncomingCall=null;callStartTime=0;
   showToast('Call Ended');
 }
 
@@ -978,9 +1119,17 @@ function showRestoreModal(){document.getElementById('restoreIdInput').value=loca
 async function shareApp(){const shareData={title:'ZOYRA - Private Chat',text:'Check out ZOYRA — a private encrypted chat app!',url:'https://zoya992.github.io/ZOYRA_App/'};if(navigator.share){try{await navigator.share(shareData)}catch(err){}}else{if(navigator.clipboard){navigator.clipboard.writeText(shareData.url).then(()=>{showToast('Link copied!')})}else{showToast('Copy: '+shareData.url)}}}
 function showLegalModal(){document.getElementById('legalModal').classList.add('show')}
 function openDeleteAccountModal(){document.getElementById('deleteAccountModal').classList.add('show')}
-function showQuickDelete(){if(!confirm('⚠️ This will permanently delete your account. Continue?'))return;const myId=localStorage.getItem('zoyra_preview_id');if(myId){db.collection('users').doc(myId).delete().catch(()=>{});db.collection('users').doc(myId).collection('callHistory').get().then(s=>s.forEach(d=>d.ref.delete()))}localStorage.clear();localStorage.setItem('zoyra_v',APP_VERSION);showToast('Account deleted');setTimeout(()=>location.reload(),1500)}
+async function wipeServerData(myId){
+  try{await authReady;
+    for(const sub of ['callHistory','inbox']){try{const s=await db.collection('users').doc(myId).collection(sub).get();await Promise.all(s.docs.map(d=>d.ref.delete()))}catch(e){}}
+    await db.collection('backups').doc(myId).delete().catch(()=>{});
+    await db.collection('claimKeys').doc(myId).delete().catch(()=>{});
+    await db.collection('users').doc(myId).delete();   // last: other deletes need this doc to prove ownership
+  }catch(e){console.error('Wipe failed:',e)}
+}
+async function showQuickDelete(){if(!confirm('⚠️ This will permanently delete your account. Continue?'))return;const myId=localStorage.getItem('zoyra_preview_id');if(myId)await wipeServerData(myId);localStorage.clear();localStorage.setItem('zoyra_v',APP_VERSION);showToast('Account deleted');setTimeout(()=>location.reload(),1500)}
 function showSecureWipe(){document.getElementById('secureWipeModal').classList.add('show')}
-async function confirmSecureWipe(){const wordsStr=document.getElementById('wipeCodeInput').value.trim().toLowerCase();const words=wordsStr.split(/\s+/).filter(w=>w.length>0);if(words.length!==12&&words.length!==24){showToast('Invalid recovery code');return}try{const key=await deriveKeyFromWords(words);const myId=localStorage.getItem('zoyra_preview_id');const doc=await db.collection('users').doc(myId).get();if(!doc.exists||!doc.data().encryptedBackup){showToast('Invalid code for this account');return}await db.collection('users').doc(myId).delete();db.collection('users').doc(myId).collection('callHistory').get().then(s=>s.forEach(d=>d.ref.delete()));localStorage.clear();localStorage.setItem('zoyra_v',APP_VERSION);showToast('Account securely wiped');setTimeout(()=>location.reload(),1500)}catch(e){showToast('Invalid recovery code')}}
+async function confirmSecureWipe(){const wordsStr=document.getElementById('wipeCodeInput').value.trim().toLowerCase();const words=wordsStr.split(/\s+/).filter(w=>w.length>0);if(words.length!==12&&words.length!==24){showToast('Invalid recovery code');return}try{const key=await deriveKeyFromWords(words);const myId=localStorage.getItem('zoyra_preview_id');await authReady;const doc=await db.collection('backups').doc(myId).get();if(!doc.exists||!doc.data().encryptedBackup){showToast('Invalid code for this account');return}await decryptBackup(doc.data().encryptedBackup,key);await wipeServerData(myId);localStorage.clear();localStorage.setItem('zoyra_v',APP_VERSION);showToast('Account securely wiped');setTimeout(()=>location.reload(),1500)}catch(e){showToast('Invalid recovery code')}}
 function closeModal(modalId){document.getElementById(modalId).classList.remove('show')}
 
 checkOnboarding();renderContacts();
