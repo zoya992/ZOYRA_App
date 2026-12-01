@@ -1,4 +1,4 @@
-const CACHE_NAME='zoyra-v2.7.1-cache';
+const CACHE_NAME='zoyra-v2.7.2-cache';
 const urlsToCache=['./','./index.html','./manifest.json','./privacy.html','./terms.html'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(urlsToCache)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(names=>Promise.all(names.filter(n=>n!==CACHE_NAME).map(n=>caches.delete(n)))));self.clients.claim()});

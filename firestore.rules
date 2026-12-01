@@ -1,0 +1,148 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function validId(id) {
+      return id is string && id.matches('ZY-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}');
+    }
+    // true if the signed-in user owns this ZOYRA ID
+    function isUser(id) {
+      return signedIn() && get(/databases/$(database)/documents/users/$(id)).data.ownerUid == uid();
+    }
+    // chatId is "IDA|IDB" (sorted). Only the owners of those two IDs are participants.
+    function inChat(chatId) {
+      let p = chatId.split('[|]');
+      return signedIn() && p.size() == 2 && (isUser(p[0]) || isUser(p[1]));
+    }
+    function callParty(chatId) {
+      let c = get(/databases/$(database)/documents/calls/$(chatId)).data;
+      return signedIn() && (c.callerUid == uid() || c.calleeUid == uid());
+    }
+    function newCall(chatId) {
+      let d = request.resource.data;
+      return inChat(chatId)
+        && d.keys().hasOnly(['offer','caller','callee','callerUid','calleeUid','callType','status','handled','timestamp'])
+        && d.callerUid == uid()
+        && isUser(d.caller)
+        && d.caller in chatId.split('[|]') && d.callee in chatId.split('[|]') && d.caller != d.callee
+        && d.calleeUid == get(/databases/$(database)/documents/users/$(d.callee)).data.ownerUid
+        && d.status == 'ringing'
+        && d.timestamp == request.time;
+    }
+
+    // ---------- public profile (key + online status). Owner only can change ----------
+    match /users/{userId} {
+      allow get: if signedIn();          // needed to fetch someone's public key
+      allow list: if false;              // nobody can enumerate users
+
+      allow create: if signedIn() && validId(userId)
+        && request.resource.data.ownerUid == uid()
+        && request.resource.data.keys().hasOnly(['ownerUid','publicKey','isOnline','lastSeen']);
+
+      allow update: if signedIn() && (
+        // 1) normal update by owner. Public key can never be swapped.
+        ( resource.data.get('ownerUid', null) == uid()
+          && request.resource.data.ownerUid == uid()
+          && request.resource.data.keys().hasOnly(['ownerUid','publicKey','isOnline','lastSeen','encryptedBackup'])
+          && (!('publicKey' in resource.data) || request.resource.data.publicKey == resource.data.publicKey) )
+        // 2) old accounts created before login existed: first owner claims it
+        || ( !('ownerUid' in resource.data)
+             && request.resource.data.ownerUid == uid()
+             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerUid']) )
+        // 3) restore on a new device: must prove knowledge of recovery words
+        || ( request.resource.data.ownerUid == uid()
+             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerUid'])
+             && get(/databases/$(database)/documents/claims/$(request.auth.uid)).data.id == userId
+             && get(/databases/$(database)/documents/claims/$(request.auth.uid)).data.secret == get(/databases/$(database)/documents/claimKeys/$(userId)).data.secret )
+      );
+
+      allow delete: if signedIn() && resource.data.get('ownerUid', null) == uid();
+
+      // messages waiting for this user
+      match /inbox/{docId} {
+        allow read, delete: if isUser(userId);
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['chatId','senderId','senderName','text','iv','k','ks','v','isEncrypted','status','timestamp'])
+          && validId(request.resource.data.senderId)
+          && isUser(request.resource.data.senderId)
+          && request.resource.data.chatId.split('[|]').hasAll([request.resource.data.senderId, userId])
+          && request.resource.data.text is string && request.resource.data.text.size() < 20000
+          && request.resource.data.senderName is string && request.resource.data.senderName.size() <= 60
+          && request.resource.data.timestamp == request.time;
+      }
+
+      match /callHistory/{docId} {
+        allow read, delete: if isUser(userId);
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['contactId','contactName','callType','callStatus','duration','timestamp'])
+          && (isUser(userId) || isUser(request.resource.data.contactId))
+          && request.resource.data.timestamp == request.time;
+      }
+    }
+
+    // ---------- private recovery data: owner only ----------
+    match /backups/{id} {
+      allow read, create, update, delete: if isUser(id);
+    }
+    // server-side secret used only by rules to verify a restore; NOBODY can read it
+    match /claimKeys/{id} {
+      allow read: if false;
+      allow create, update: if isUser(id) && request.resource.data.keys().hasOnly(['secret']);
+      allow delete: if isUser(id);
+    }
+    // temporary proof submitted by the person restoring (readable only by themself)
+    match /claims/{userUid} {
+      allow read, delete: if signedIn() && userUid == uid();
+      allow create, update: if signedIn() && userUid == uid() && request.resource.data.keys().hasOnly(['id','secret']);
+    }
+
+    // ---------- chats ----------
+    match /chats/{chatId}/messages/{messageId} {
+      allow read: if inChat(chatId);
+      allow create: if inChat(chatId)
+        && request.resource.data.keys().hasOnly(['text','iv','k','ks','v','isEncrypted','senderId','status','timestamp'])
+        && isUser(request.resource.data.senderId)
+        && request.resource.data.senderId in chatId.split('[|]')
+        && request.resource.data.isEncrypted == true
+        && request.resource.data.status == 'sent'
+        && request.resource.data.text is string && request.resource.data.text.size() < 20000
+        && request.resource.data.timestamp == request.time;
+      // only the RECEIVER may change delivery status
+      allow update: if inChat(chatId) && !isUser(resource.data.senderId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['sent','delivered','read'];
+      allow delete: if inChat(chatId);
+    }
+
+    match /chats/{chatId}/typing/{userId} {
+      allow read: if inChat(chatId);
+      allow write: if inChat(chatId) && isUser(userId)
+        && request.resource.data.keys().hasOnly(['isTyping','timestamp']);
+    }
+
+    // ---------- calls ----------
+    match /calls/{chatId} {
+      allow get: if signedIn() && (resource.data.get('callerUid', null) == uid() || resource.data.get('calleeUid', null) == uid());
+      allow list: if signedIn() && resource.data.calleeUid == uid();
+      allow create: if newCall(chatId);
+      allow update: if newCall(chatId)
+        || ( signedIn()
+             && (resource.data.get('callerUid', null) == uid() || resource.data.get('calleeUid', null) == uid())
+             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer','status','handled'])
+             && request.resource.data.status in ['ringing','answered','ended','rejected'] );
+
+      match /ice/{docId} {
+        allow read, delete: if callParty(chatId);
+        allow create: if callParty(chatId)
+          && request.resource.data.keys().hasOnly(['candidate','sender','timestamp'])
+          && isUser(request.resource.data.sender);
+      }
+    }
+
+    // everything else is closed
+    match /{document=**} { allow read, write: if false; }
+  }
+}
